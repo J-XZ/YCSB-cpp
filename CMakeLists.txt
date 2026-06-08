@@ -32,7 +32,7 @@ option(WITH_SNAPPY "linking YCSB with snappy" OFF)
 option(WITH_ZSTD "linking YCSB with zstd" OFF)
 option(WITH_BZ2 "linking YCSB with bzip2" OFF)
 
-file(GLOB_RECURSE YCSB_CORE_SRC "core/*.cc")
+file(GLOB_RECURSE YCSB_CORE_SRC "core/*.cc" "trace/*.cc")
 
 include(FindThreads)
 
