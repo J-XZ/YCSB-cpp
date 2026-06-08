@@ -7,6 +7,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 OUTPUT_DIR=""
 BUILD_DIR="${REPO_ROOT}/build"
 WORKLOAD_FILE="${REPO_ROOT}/workloads/workloadc"
+RUN_NAME=""
 PHASE="both"
 NODES=3
 THREADS_PER_NODE=3
@@ -27,12 +28,14 @@ Usage:
 
 Generates CXLKV trace files matching doc/trace/README.md:
   DIR/load/worker0.txt ...
-  DIR/workloadc/worker0.txt ...
+  DIR/<run-name>/worker0.txt ...
+  DIR/manifest.txt
 
 Options:
   --output-dir DIR             Required trace output root.
   --build-dir DIR              CMake build directory. Default: ./build.
   --workload FILE              YCSB workload property file. Default: workloads/workloadc.
+  --run-name NAME              Run phase directory name. Default: derived from workload filename.
   --phase load|run|both        Which trace set to generate. Default: both.
   --nodes N                    VM/node count. Default: 3.
   --threads-per-node N         Worker files per node. Default: 3.
@@ -48,10 +51,15 @@ Options:
   -h, --help                   Show this help.
 
 The total number of generated worker files is nodes * threads-per-node.
+Output layout:
+  DIR/load/worker0.txt ...              (load phase)
+  DIR/<run-name>/worker0.txt ...        (run phase)
+  DIR/manifest.txt
+
 For a 3 VM x 3 worker run, e2e_trace should assign:
-  node0: --trace-first=0 --trace-workers=3
-  node1: --trace-first=3 --trace-workers=3
-  node2: --trace-first=6 --trace-workers=3
+  node0: trace_first=0, trace_workers=3
+  node1: trace_first=3, trace_workers=3
+  node2: trace_first=6, trace_workers=3
 USAGE
 }
 
@@ -75,6 +83,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --phase)
       PHASE="$2"
+      shift 2
+      ;;
+    --run-name)
+      RUN_NAME="$2"
       shift 2
       ;;
     --nodes)
@@ -161,6 +173,10 @@ if [[ ! -f "$WORKLOAD_FILE" ]]; then
   exit 2
 fi
 
+if [[ -z "$RUN_NAME" ]]; then
+  RUN_NAME="$(basename "$WORKLOAD_FILE")"
+fi
+
 TOTAL_WORKERS=$((NODES * THREADS_PER_NODE))
 YCSB_BIN="${BUILD_DIR}/ycsb"
 
@@ -221,16 +237,18 @@ run_ycsb_phase() {
 }
 
 mkdir -p "$OUTPUT_DIR"
+LOAD_DIR="${OUTPUT_DIR}/load"
+RUN_DIR="${OUTPUT_DIR}/${RUN_NAME}"
 case "$PHASE" in
   load)
-    run_ycsb_phase load "${OUTPUT_DIR}/load" -load "$RECORD_COUNT"
+    run_ycsb_phase load "$LOAD_DIR" -load "$RECORD_COUNT"
     ;;
   run)
-    run_ycsb_phase workloadc "${OUTPUT_DIR}/workloadc" -run "$OPERATION_COUNT"
+    run_ycsb_phase "$RUN_NAME" "$RUN_DIR" -run "$OPERATION_COUNT"
     ;;
   both)
-    run_ycsb_phase load "${OUTPUT_DIR}/load" -load "$RECORD_COUNT"
-    run_ycsb_phase workloadc "${OUTPUT_DIR}/workloadc" -run "$OPERATION_COUNT"
+    run_ycsb_phase load "$LOAD_DIR" -load "$RECORD_COUNT"
+    run_ycsb_phase "$RUN_NAME" "$RUN_DIR" -run "$OPERATION_COUNT"
     ;;
 esac
 
@@ -246,6 +264,9 @@ request_distribution=${REQUEST_DISTRIBUTION}
 key_prefix=${KEY_PREFIX}
 zero_padding=${ZERO_PADDING}
 workload_file=${WORKLOAD_FILE}
+run_name=${RUN_NAME}
+load_dir=${LOAD_DIR}
+run_dir=${RUN_DIR}
 MANIFEST
 
 echo "trace generation complete: ${OUTPUT_DIR}"

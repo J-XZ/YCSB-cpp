@@ -5,7 +5,7 @@ database. It reuses YCSB-cpp workload generation and writes CXLKV trace files:
 
 ```text
 <output>/load/worker0.txt
-<output>/workloadc/worker0.txt
+<output>/<run-name>/worker0.txt
 ```
 
 Each worker file uses the CXLKV trace syntax documented by the parent CXLKV
@@ -34,15 +34,45 @@ scripts/generate_cxlkv_trace.sh \
 
 The script builds `ycsb` with CMake if needed, then writes:
 
-- `load/worker0.txt` ... `load/worker8.txt`
-- `workloadc/worker0.txt` ... `workloadc/worker8.txt`
-- `manifest.txt`
+- `load/worker0.txt` ... `load/worker{total-1}.txt`
+- `<run-name>/worker0.txt` ... `<run-name>/worker{total-1}.txt`
+  (default run-name is the workload filename, e.g. `workloadc`)
+- `manifest.txt` (includes `run_name`, `load_dir`, `run_dir`)
 
-For CXLKV e2e replay with 3 VMs and 3 workers per VM:
+## Run Name
 
-- VM0 uses `trace_first=0`, `trace_workers=3`
-- VM1 uses `trace_first=3`, `trace_workers=3`
-- VM2 uses `trace_first=6`, `trace_workers=3`
+Use `--run-name NAME` to control the run phase output directory:
+
+```bash
+scripts/generate_cxlkv_trace.sh \
+  --output-dir /tmp/traces \
+  --workload workloads/workloada \
+  --run-name workloada \
+  --phase both --force
+```
+
+This produces:
+
+- `load/worker0.txt` ... `load/worker{total-1}.txt`
+- `workloada/worker0.txt` ... `workloada/worker{total-1}.txt`
+
+## CXLKV E2E Integration
+
+Set the corresponding `phases` in the e2e_trace JSONC config:
+
+```jsonc
+"phases": {
+  "load": {
+    "trace_dir": "path/to/generated/ycsb_c/load"
+  },
+  "workloadc": {
+    "trace_dir": "path/to/generated/ycsb_c/workloadc"
+  }
+}
+```
+
+Node-to-trace assignment is derived from `vm.count` and `trace_workers_per_vm`
+automatically, or can be overridden with explicit `nodes` entries.
 
 The default key prefix is `user`. Do not use a key prefix that starts with a
 digit; the parent CXLKV parser treats the key as starting immediately after the
