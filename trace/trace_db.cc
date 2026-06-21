@@ -22,6 +22,8 @@ const std::string kFirstWorkerProperty = "trace.first_worker";
 const std::string kAppendProperty = "trace.append";
 const std::string kFlushEachOpProperty = "trace.flush_each_op";
 const std::string kHeaderProperty = "trace.header";
+const std::string kUpdateReadsBeforeWriteProperty =
+    "trace.update_reads_before_write";
 
 int ParseIntProperty(const utils::Properties &props, const std::string &key,
                      const std::string &default_value) {
@@ -63,6 +65,8 @@ void TraceDB::Init() {
       ("worker" + std::to_string(trace_no_) + ".txt");
   const bool append = ParseBoolProperty(*props_, kAppendProperty, "false");
   flush_each_op_ = ParseBoolProperty(*props_, kFlushEachOpProperty, "false");
+  update_reads_before_write_ =
+      ParseBoolProperty(*props_, kUpdateReadsBeforeWriteProperty, "false");
 
   out_.open(path, append ? (std::ios::out | std::ios::app)
                          : (std::ios::out | std::ios::trunc));
@@ -105,6 +109,9 @@ DB::Status TraceDB::Scan(const std::string & /*table*/,
 DB::Status TraceDB::Update(const std::string & /*table*/,
                            const std::string &key,
                            std::vector<Field> &values) {
+  if (update_reads_before_write_) {
+    WriteRecord("GET", key, 0);
+  }
   WriteRecord("PUT", key, ValueBytes(values));
   return kOK;
 }

@@ -18,6 +18,9 @@ repository in `doc/trace/README.md`:
 `Insert` and `Update` become `PUT`; `Read` becomes `GET`; `Scan` becomes
 `SCAN`; `Delete` becomes `DELETE`. PUT values are not stored in the trace; the
 `LEN` field is the generated YCSB value byte count.
+`Update` can also be modeled as `GET` followed by `PUT` by setting
+`trace.update_reads_before_write=true` (for example with
+`--update-read-before-write` in `generate_cxlkv_trace.sh`).
 
 ## One-Shot Generation
 

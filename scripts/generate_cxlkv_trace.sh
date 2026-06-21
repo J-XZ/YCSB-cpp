@@ -20,6 +20,7 @@ KEY_PREFIX="user"
 ZERO_PADDING=16
 FORCE=0
 EXTRA_PROPS=()
+UPDATE_READS_BEFORE_WRITE=0
 
 usage() {
   cat <<'USAGE'
@@ -46,6 +47,7 @@ Options:
   --request-distribution DIST  uniform|zipfian|latest. Default: zipfian.
   --key-prefix PREFIX          Key prefix. Default: user.
   --zero-padding N             Key numeric zero padding. Default: 16.
+  --update-read-before-write   Emit UPDATE as GET then PUT for each update record.
   --property K=V               Extra YCSB -p property; may repeat.
   --force                      Remove existing phase output directories first.
   -h, --help                   Show this help.
@@ -124,6 +126,10 @@ while [[ $# -gt 0 ]]; do
     --zero-padding)
       ZERO_PADDING="$2"
       shift 2
+      ;;
+    --update-read-before-write)
+      UPDATE_READS_BEFORE_WRITE=1
+      shift
       ;;
     --property)
       EXTRA_PROPS+=("$2")
@@ -228,6 +234,9 @@ run_ycsb_phase() {
     -p "trace.first_worker=0"
     -p "trace.header=true"
   )
+  if [[ "$UPDATE_READS_BEFORE_WRITE" -eq 1 ]]; then
+    cmd+=(-p "trace.update_reads_before_write=true")
+  fi
   for prop in "${EXTRA_PROPS[@]}"; do
     cmd+=(-p "$prop")
   done
@@ -239,6 +248,11 @@ run_ycsb_phase() {
 mkdir -p "$OUTPUT_DIR"
 LOAD_DIR="${OUTPUT_DIR}/load"
 RUN_DIR="${OUTPUT_DIR}/${RUN_NAME}"
+if [[ "$UPDATE_READS_BEFORE_WRITE" -eq 1 ]]; then
+  UPDATE_READS_BEFORE_WRITE_VALUE=true
+else
+  UPDATE_READS_BEFORE_WRITE_VALUE=false
+fi
 case "$PHASE" in
   load)
     run_ycsb_phase load "$LOAD_DIR" -load "$RECORD_COUNT"
@@ -267,6 +281,7 @@ workload_file=${WORKLOAD_FILE}
 run_name=${RUN_NAME}
 load_dir=${LOAD_DIR}
 run_dir=${RUN_DIR}
+update_reads_before_write=${UPDATE_READS_BEFORE_WRITE_VALUE}
 MANIFEST
 
 echo "trace generation complete: ${OUTPUT_DIR}"

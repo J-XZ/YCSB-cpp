@@ -49,6 +49,7 @@ class TraceDB : public DB {
   std::ofstream out_;
   int trace_no_ = -1;
   bool flush_each_op_ = false;
+  bool update_reads_before_write_ = false;
 };
 
 DB *NewTraceDB();
